@@ -17,7 +17,7 @@ class ClassCountdownCard extends StatelessWidget {
 
   final String moduleName;
   final ClassCountdown countdown;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final DateTime? now;
 
   @override
@@ -53,13 +53,18 @@ class ClassCountdownCard extends StatelessWidget {
       (seconds % 60, 'Sec'),
     ];
 
-    const shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(14)),
-      side: BorderSide(color: Color(0xFFDADADA)),
+    final shape = RoundedRectangleBorder(
+      borderRadius: const BorderRadius.all(Radius.circular(14)),
+      side: BorderSide(
+        color: countdown.isOngoing
+            ? const Color(0xFF306646)
+            : const Color(0xFFDADADA),
+        width: countdown.isOngoing ? 2 : 1,
+      ),
     );
 
     return Material(
-      color: Colors.white,
+      color: countdown.isOngoing ? const Color(0xFFF0F8F2) : Colors.white,
       shape: shape,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -82,7 +87,20 @@ class ClassCountdownCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const Icon(Icons.chevron_right, size: 18),
+                  if (countdown.isOngoing) ...[
+                    const Icon(Icons.circle, size: 8, color: Color(0xFF306646)),
+                    const SizedBox(width: 5),
+                    const Text(
+                      'ONGOING',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF306646),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  if (onTap != null) const Icon(Icons.chevron_right, size: 18),
                 ],
               ),
 
@@ -163,7 +181,9 @@ class ClassCountdownCard extends StatelessWidget {
                           vertical: 8,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF2F2F2),
+                          color: countdown.isOngoing
+                              ? const Color(0xFFDCEEE0)
+                              : const Color(0xFFF2F2F2),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Row(

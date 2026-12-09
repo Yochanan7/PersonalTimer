@@ -84,13 +84,27 @@ class _CollegeScreenState extends State<CollegeScreen> {
           for (final (index, module) in collegeModules.indexed)
             (
               index: index,
-              module: module,
+              code: module.code,
+              label: module.label,
               countdown: classCountdown(weeklyTimetable[module.code]!, _now),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ModuleScreen(module: module),
+                ),
+              ),
             ),
+          (
+            index: collegeModules.length,
+            code: 'SYP',
+            label: 'SYP',
+            countdown: classCountdown(weeklyTimetable['SYP']!, _now),
+            onTap: null,
+          ),
         ]..sort((a, b) {
           final durationOrder = a.countdown.secondsRemaining.compareTo(
             b.countdown.secondsRemaining,
           );
+
           return durationOrder == 0
               ? a.index.compareTo(b.index)
               : durationOrder;
@@ -127,18 +141,13 @@ class _CollegeScreenState extends State<CollegeScreen> {
                 children: [
                   for (final (position, card) in cards.indexed)
                     Padding(
-                      key: ValueKey(card.module.code),
+                      key: ValueKey(card.code),
                       padding: EdgeInsets.only(top: position == 0 ? 0 : 8),
                       child: ClassCountdownCard(
-                        moduleName: card.module.label,
+                        moduleName: card.label,
                         countdown: card.countdown,
                         now: _now,
-
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => ModuleScreen(module: card.module),
-                          ),
-                        ),
+                        onTap: card.onTap,
                       ),
                     ),
                 ],

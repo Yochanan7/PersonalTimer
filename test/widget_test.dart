@@ -2,8 +2,10 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
 import 'package:personal_timer/data/college_modules.dart';
 import 'package:personal_timer/main.dart';
+import 'package:personal_timer/screens/church_screen.dart';
 import 'package:personal_timer/screens/college_screen.dart';
 import 'package:personal_timer/screens/module_screen.dart';
 import 'package:personal_timer/screens/sports_screen.dart';
@@ -14,32 +16,40 @@ void main() {
   const modules = ['Database', 'Software Engineering', 'NOS', 'IoT'];
 
   for (final width in [390.0, 1200.0]) {
-    testWidgets('Home centers two stacked cards at width $width', (
+    testWidgets('Home centers three stacked cards at width $width', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(Size(width, 700));
+
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       await tester.pumpWidget(const PersonalTimerApp());
 
       final cards = find.byType(CategoryCard);
 
-      expect(cards, findsNWidgets(2));
+      expect(cards, findsNWidgets(3));
 
       final college = tester.getRect(cards.at(0));
       final sports = tester.getRect(cards.at(1));
+      final church = tester.getRect(cards.at(2));
 
       expect(college.center.dx, width / 2);
       expect(sports.center.dx, width / 2);
+      expect(church.center.dx, width / 2);
+
       expect(college.width, sports.width);
+      expect(college.width, church.width);
+
       expect(college.top, 40);
       expect(sports.top - college.bottom, 16);
+      expect(church.top - sports.bottom, 16);
     });
 
     testWidgets(
-      'College centers four consistently spaced cards at width $width',
+      'College centers five consistently spaced cards at width $width',
       (tester) async {
         await tester.binding.setSurfaceSize(Size(width, 700));
+
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
         await tester.pumpWidget(const PersonalTimerApp());
@@ -50,7 +60,7 @@ void main() {
 
         final cards = find.byType(ClassCountdownCard);
 
-        expect(cards, findsNWidgets(4));
+        expect(cards, findsNWidgets(5));
 
         final first = tester.getRect(cards.first);
 
@@ -58,12 +68,12 @@ void main() {
           tester
               .widgetList<ClassCountdownCard>(cards)
               .map((card) => card.moduleName),
-          unorderedEquals(modules),
+          unorderedEquals([...modules, 'SYP']),
         );
 
         var previousBottom = first.top - 8;
 
-        for (var index = 0; index < modules.length; index++) {
+        for (var index = 0; index < modules.length + 1; index++) {
           final card = tester.getRect(cards.at(index));
 
           expect(card.width, first.width);
@@ -73,7 +83,6 @@ void main() {
           previousBottom = card.bottom;
         }
 
-        // Verify that the final card can be reached by scrolling.
         await tester.ensureVisible(cards.last);
         await tester.pumpAndSettle();
 
@@ -85,6 +94,7 @@ void main() {
   for (final (label, page) in [
     ('College', CollegeScreen),
     ('Sports', SportsScreen),
+    ('Church', ChurchScreen),
   ]) {
     testWidgets('$label opens and returns to the home screen', (tester) async {
       await tester.pumpWidget(const PersonalTimerApp());
@@ -95,6 +105,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(page), findsOneWidget);
+
       expect(find.widgetWithText(AppBar, label), findsOneWidget);
 
       if (page == SportsScreen) {
@@ -105,7 +116,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(page), findsNothing);
-      expect(find.byType(CategoryCard), findsNWidgets(2));
+      expect(find.byType(CategoryCard), findsNWidgets(3));
     });
   }
 
@@ -123,7 +134,6 @@ void main() {
 
       expect(card, findsOneWidget);
 
-      // Scroll to the card before tapping.
       await tester.ensureVisible(card);
       await tester.pumpAndSettle();
 
@@ -151,14 +161,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(CollegeScreen), findsOneWidget);
+
       expect(card, findsOneWidget);
 
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 
-      expect(find.widgetWithText(OutlinedButton, 'College'), findsOneWidget);
-
-      expect(find.widgetWithText(OutlinedButton, 'Sports'), findsOneWidget);
+      for (final label in ['College', 'Sports', 'Church']) {
+        expect(find.widgetWithText(OutlinedButton, label), findsOneWidget);
+      }
     });
   }
 }

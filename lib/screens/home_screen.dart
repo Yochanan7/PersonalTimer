@@ -1,8 +1,8 @@
-// Use the SDK Material widgets to keep runtime dependencies SDK-only.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../widgets/category_card.dart';
+import 'church_screen.dart';
 import 'college_screen.dart';
 import 'sports_screen.dart';
 
@@ -35,6 +35,15 @@ class HomeScreen extends StatelessWidget {
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const SportsScreen(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  CategoryCard(
+                    label: 'Church',
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ChurchScreen(),
                       ),
                     ),
                   ),
