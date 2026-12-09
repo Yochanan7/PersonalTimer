@@ -1,0 +1,164 @@
+// Use the SDK Material widgets to keep runtime dependencies SDK-only.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:personal_timer/data/college_modules.dart';
+import 'package:personal_timer/main.dart';
+import 'package:personal_timer/screens/college_screen.dart';
+import 'package:personal_timer/screens/module_screen.dart';
+import 'package:personal_timer/screens/sports_screen.dart';
+import 'package:personal_timer/widgets/category_card.dart';
+import 'package:personal_timer/widgets/class_countdown_card.dart';
+
+void main() {
+  const modules = ['Database', 'Software Engineering', 'NOS', 'IoT'];
+
+  for (final width in [390.0, 1200.0]) {
+    testWidgets('Home centers two stacked cards at width $width', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(Size(width, 700));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(const PersonalTimerApp());
+
+      final cards = find.byType(CategoryCard);
+
+      expect(cards, findsNWidgets(2));
+
+      final college = tester.getRect(cards.at(0));
+      final sports = tester.getRect(cards.at(1));
+
+      expect(college.center.dx, width / 2);
+      expect(sports.center.dx, width / 2);
+      expect(college.width, sports.width);
+      expect(college.top, 40);
+      expect(sports.top - college.bottom, 16);
+    });
+
+    testWidgets(
+      'College centers four consistently spaced cards at width $width',
+      (tester) async {
+        await tester.binding.setSurfaceSize(Size(width, 700));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(const PersonalTimerApp());
+
+        await tester.tap(find.widgetWithText(OutlinedButton, 'College'));
+
+        await tester.pumpAndSettle();
+
+        final cards = find.byType(ClassCountdownCard);
+
+        expect(cards, findsNWidgets(4));
+
+        final first = tester.getRect(cards.first);
+
+        expect(
+          tester
+              .widgetList<ClassCountdownCard>(cards)
+              .map((card) => card.moduleName),
+          unorderedEquals(modules),
+        );
+
+        var previousBottom = first.top - 8;
+
+        for (var index = 0; index < modules.length; index++) {
+          final card = tester.getRect(cards.at(index));
+
+          expect(card.width, first.width);
+          expect(card.center.dx, width / 2);
+          expect(card.top - previousBottom, 8);
+
+          previousBottom = card.bottom;
+        }
+
+        // Verify that the final card can be reached by scrolling.
+        await tester.ensureVisible(cards.last);
+        await tester.pumpAndSettle();
+
+        expect(cards.last.hitTestable(), findsOneWidget);
+      },
+    );
+  }
+
+  for (final (label, page) in [
+    ('College', CollegeScreen),
+    ('Sports', SportsScreen),
+  ]) {
+    testWidgets('$label opens and returns to the home screen', (tester) async {
+      await tester.pumpWidget(const PersonalTimerApp());
+
+      final button = find.widgetWithText(OutlinedButton, label);
+
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(page), findsOneWidget);
+      expect(find.widgetWithText(AppBar, label), findsOneWidget);
+
+      if (page == SportsScreen) {
+        expect(tester.widget<Scaffold>(find.byType(Scaffold)).body, isNull);
+      }
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(page), findsNothing);
+      expect(find.byType(CategoryCard), findsNWidgets(2));
+    });
+  }
+
+  for (final module in modules) {
+    testWidgets('$module opens and returns through College to home', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const PersonalTimerApp());
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'College'));
+
+      await tester.pumpAndSettle();
+
+      final card = find.widgetWithText(ClassCountdownCard, module);
+
+      expect(card, findsOneWidget);
+
+      // Scroll to the card before tapping.
+      await tester.ensureVisible(card);
+      await tester.pumpAndSettle();
+
+      expect(card.hitTestable(), findsOneWidget);
+
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ModuleScreen), findsOneWidget);
+
+      final details = collegeModules.singleWhere(
+        (item) => item.label == module,
+      );
+
+      expect(find.text(details.name), findsOneWidget);
+
+      expect(
+        find.text('${details.code} · ${details.credits} credits'),
+        findsOneWidget,
+      );
+
+      expect(find.text(details.assessments.first.title), findsOneWidget);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CollegeScreen), findsOneWidget);
+      expect(card, findsOneWidget);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(OutlinedButton, 'College'), findsOneWidget);
+
+      expect(find.widgetWithText(OutlinedButton, 'Sports'), findsOneWidget);
+    });
+  }
+}
