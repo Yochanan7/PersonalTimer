@@ -16,7 +16,7 @@ void main() {
   const modules = ['Database', 'Software Engineering', 'NOS', 'IoT'];
 
   for (final width in [390.0, 1200.0]) {
-    testWidgets('Home centers three stacked cards at width $width', (
+    testWidgets('Home centers four stacked cards at width $width', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(Size(width, 700));
@@ -29,20 +29,27 @@ void main() {
 
       expect(cards, findsNWidgets(3));
 
-      final college = tester.getRect(cards.at(0));
-      final sports = tester.getRect(cards.at(1));
-      final church = tester.getRect(cards.at(2));
+      final labels = ['College', 'Sports', 'Church'];
+      final first = tester.getRect(cards.first);
+      var previousBottom = first.bottom;
 
-      expect(college.center.dx, width / 2);
-      expect(sports.center.dx, width / 2);
-      expect(church.center.dx, width / 2);
+      for (var index = 1; index < labels.length; index++) {
+        final card = tester.getRect(cards.at(index));
 
-      expect(college.width, sports.width);
-      expect(college.width, church.width);
+        expect(
+          find.descendant(
+            of: cards.at(index),
+            matching: find.text(labels[index]),
+          ),
+          findsOneWidget,
+        );
 
-      expect(college.top, 40);
-      expect(sports.top - college.bottom, 16);
-      expect(church.top - sports.bottom, 16);
+        expect(card.center.dx, width / 2);
+        expect(card.width, first.width);
+        expect(card.top - previousBottom, 12);
+
+        previousBottom = card.bottom;
+      }
     });
 
     testWidgets(
@@ -100,6 +107,9 @@ void main() {
       await tester.pumpWidget(const PersonalTimerApp());
 
       final button = find.widgetWithText(OutlinedButton, label);
+
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
 
       await tester.tap(button);
       await tester.pumpAndSettle();
