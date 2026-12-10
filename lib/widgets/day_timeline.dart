@@ -43,6 +43,7 @@ class _DayTimelineState extends State<DayTimeline> {
   int gymDuration = 90;
   String? gymDate;
   bool saving = false;
+  bool showFinished = false;
 
   DateTime get now => widget.now;
 
@@ -376,44 +377,86 @@ class _DayTimelineState extends State<DayTimeline> {
   Widget build(BuildContext context) {
     final list = activities();
 
-    // Find the single nearest upcoming activity.
-    final next = list.indexWhere((a) => now.isBefore(at(a.start)));
+    // Separate activities by their current status.
+    final finished = list.where((a) => !now.isBefore(at(a.end))).toList();
 
-    final children = <Widget>[];
-    int? previousEnd;
+    final ongoing = list
+        .where((a) => !now.isBefore(at(a.start)) && now.isBefore(at(a.end)))
+        .toList();
+
+    final upcoming = list.where((a) => now.isBefore(at(a.start))).toList();
+
+    // Count overlapping planned minutes only once.
     int planned = 0;
+    int previousEnd = 0;
 
-    for (int i = 0; i < list.length; i++) {
-      final a = list[i];
-
-      // Calculate gaps and detect overlapping activities.
-      if (previousEnd != null) {
-        final gap = a.start - previousEnd;
-
-        children.add(
-          ActivityGap(
-            label: gap > 0
-                ? '${DurationPill.label(gap)} gap'
-                : gap == 0
-                ? 'Back-to-back'
-                : '${DurationPill.label(-gap)} schedule overlap',
-          ),
-        );
-      }
-
-      children.add(activityCard(a, i == next));
-
-      // Count overlapping scheduled minutes only once.
-      final coveredStart = previousEnd != null && previousEnd > a.start
-          ? previousEnd
-          : a.start;
+    for (final a in list) {
+      final coveredStart = previousEnd > a.start ? previousEnd : a.start;
 
       if (a.end > coveredStart) {
         planned += a.end - coveredStart;
       }
 
-      if (previousEnd == null || a.end > previousEnd) {
+      if (a.end > previousEnd) {
         previousEnd = a.end;
+      }
+    }
+
+    // Reusable section heading.
+    Widget heading(String name, int count) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              name,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            ),
+            Text(
+              '$count activities',
+              style: const TextStyle(color: Colors.grey, fontSize: 12),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Calculate gaps between visible activities.
+    Widget gapBetween(int previousEnd, int nextStart, int nextEnd) {
+      final gap = nextStart - previousEnd;
+      final overlapEnd = previousEnd < nextEnd ? previousEnd : nextEnd;
+
+      return ActivityGap(
+        label: gap > 0
+            ? '${DurationPill.label(gap)} gap'
+            : gap == 0
+            ? 'Back-to-back'
+            : '${DurationPill.label(overlapEnd - nextStart)} schedule overlap',
+      );
+    }
+
+    int? visibleEnd;
+
+    for (final a in ongoing) {
+      if (visibleEnd == null || a.end > visibleEnd) {
+        visibleEnd = a.end;
+      }
+    }
+
+    final upcomingWidgets = <Widget>[];
+
+    for (int i = 0; i < upcoming.length; i++) {
+      final a = upcoming[i];
+
+      if (visibleEnd != null) {
+        upcomingWidgets.add(gapBetween(visibleEnd, a.start, a.end));
+      }
+
+      upcomingWidgets.add(activityCard(a, i == 0));
+
+      if (visibleEnd == null || a.end > visibleEnd) {
+        visibleEnd = a.end;
       }
     }
 
@@ -433,8 +476,78 @@ class _DayTimelineState extends State<DayTimeline> {
             ),
           ],
         ),
-        const SizedBox(height: 16),
-        ...children,
+        const SizedBox(height: 20),
+
+        // Current activities always appear first.
+        if (ongoing.isNotEmpty) ...[
+          heading('Happening now', ongoing.length),
+          for (final a in ongoing) ...[
+            activityCard(a, false),
+            const SizedBox(height: 12),
+          ],
+        ],
+
+        // Upcoming activities appear second.
+        if (upcoming.isNotEmpty) ...[
+          heading('Upcoming', upcoming.length),
+          ...upcomingWidgets,
+        ],
+
+        if (ongoing.isEmpty && upcoming.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              "No remaining activities today",
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey),
+            ),
+          ),
+
+        const SizedBox(height: 20),
+        const Divider(),
+
+        // Finished activities are hidden until requested.
+        if (finished.isNotEmpty) ...[
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () {
+              setState(() => showFinished = !showFinished);
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Row(
+                children: [
+                  const Icon(Icons.check_circle_outline, color: Colors.grey),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Finished activities',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        Text(
+                          '${finished.length} scheduled sessions ended',
+                          style: const TextStyle(
+                            color: Colors.grey,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(showFinished ? Icons.expand_less : Icons.expand_more),
+                ],
+              ),
+            ),
+          ),
+          if (showFinished)
+            for (final a in finished) ...[
+              activityCard(a, false),
+              const SizedBox(height: 10),
+            ],
+        ],
       ],
     );
   }
