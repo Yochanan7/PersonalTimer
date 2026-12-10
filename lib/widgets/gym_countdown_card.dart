@@ -129,9 +129,9 @@ class _GymCountdownCardState extends State<GymCountdownCard> {
     final minutes = (total ~/ 60) % 60;
     final seconds = total % 60;
 
-    return '${hours.toString().padLeft(2, '0')}h '
-        '${minutes.toString().padLeft(2, '0')}m '
-        '${seconds.toString().padLeft(2, '0')}s';
+    return '${hours.toString().padLeft(2, '0')}:'
+        '${minutes.toString().padLeft(2, '0')}:'
+        '${seconds.toString().padLeft(2, '0')}';
   }
 
   @override
@@ -179,7 +179,7 @@ class _GymCountdownCardState extends State<GymCountdownCard> {
       child: Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: ongoing ? const Color(0xFFF0F8F2) : Colors.white,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: ongoing ? green : const Color(0xFFE5E5E5)),
         ),
@@ -289,7 +289,7 @@ class _GymCountdownCardState extends State<GymCountdownCard> {
               child: Text(
                 formatDuration(remaining),
                 style: TextStyle(
-                  fontSize: 32,
+                  fontSize: 40,
                   fontWeight: FontWeight.bold,
                   color: ongoing ? green : Colors.black,
                 ),
@@ -317,13 +317,85 @@ class _GymCountdownCardState extends State<GymCountdownCard> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    '${elapsed.inMinutes} min elapsed',
-                    style: const TextStyle(color: Colors.grey, fontSize: 12),
+                  Text(formatTime(effectiveStart)),
+                  Text(formatTime(gymEnd)),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const Divider(),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      children: [
+                        const Text(
+                          'TIME SPENT',
+                          style: TextStyle(color: Colors.grey, fontSize: 11),
+                        ),
+                        const SizedBox(height: 12),
+                        FittedBox(
+                          child: Text(
+                            formatDuration(elapsed),
+                            style: const TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.bold,
+                              color: green,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'of $effectiveDuration minutes',
+                          style: const TextStyle(
+                            color: Colors.grey,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  Text(
-                    '${(progress * 100).toStringAsFixed(1)}% complete',
-                    style: const TextStyle(color: Colors.grey, fontSize: 12),
+                  Container(
+                    width: 1,
+                    height: 100,
+                    color: const Color(0xFFE5E5E5),
+                  ),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          width: 100,
+                          height: 100,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              SizedBox.expand(
+                                child: CircularProgressIndicator(
+                                  value: progress,
+                                  strokeWidth: 6,
+                                  color: green,
+                                  backgroundColor: const Color(0xFFE5EBE6),
+                                  strokeCap: StrokeCap.round,
+                                ),
+                              ),
+                              Text(
+                                '${(progress * 100).toStringAsFixed(2)}%',
+                                style: const TextStyle(
+                                  fontSize: 21,
+                                  fontWeight: FontWeight.bold,
+                                  color: green,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'SESSION ELAPSED',
+                          style: TextStyle(fontSize: 10, color: Colors.grey),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
