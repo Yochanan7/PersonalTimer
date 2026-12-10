@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
@@ -14,37 +13,40 @@ class UpdateInfo {
 }
 
 class UpdateService {
-  static const apiUrl =
-      'https://api.github.com/repos/Yochanan7/PersonalTimer/releases/latest';
+  static const releaseUrl =
+      'https://github.com/Yochanan7/PersonalTimer/releases/latest';
 
   static Future<UpdateInfo?> checkForUpdate() async {
     final package = await PackageInfo.fromPlatform();
 
-    final response = await http
-        .get(
-          Uri.parse(apiUrl),
-          headers: {'Accept': 'application/vnd.github+json'},
-        )
-        .timeout(const Duration(seconds: 20));
+    final request = http.Request('GET', Uri.parse(releaseUrl))
+      ..followRedirects = false;
 
-    if (response.statusCode != 200) {
-      throw Exception('GitHub update check failed.');
+    final response = await request.send().timeout(const Duration(seconds: 20));
+
+    await response.stream.drain<void>();
+
+    final location = response.headers['location'];
+
+    if (response.statusCode != 302 || location == null) {
+      throw Exception('Unable to check latest release.');
     }
 
-    final release = jsonDecode(response.body);
-    final latest = (release['tag_name'] as String).replaceFirst('v', '');
+    final uri = Uri.parse(releaseUrl).resolve(location);
+    final tag = uri.pathSegments.last;
+
+    if (!RegExp(r'^v[0-9]+\.[0-9]+\.[0-9]+$').hasMatch(tag)) {
+      throw Exception('Invalid release version.');
+    }
+
+    final latest = tag.substring(1);
 
     if (!_isNewer(latest, package.version)) return null;
 
-    final assets = release['assets'] as List;
-    final apk = assets.firstWhere(
-      (asset) => asset['name'] == 'app-release.apk',
-      orElse: () => throw Exception('APK not found.'),
-    );
-
     return UpdateInfo(
       version: latest,
-      downloadUrl: apk['browser_download_url'],
+      downloadUrl:
+          'https://github.com/Yochanan7/PersonalTimer/releases/download/$tag/app-release.apk',
     );
   }
 
