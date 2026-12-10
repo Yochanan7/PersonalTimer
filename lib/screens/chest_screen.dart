@@ -34,7 +34,10 @@ class ChestScreen extends StatelessWidget {
             child: ListTile(
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => ExerciseScreen(name: exercises[index]),
+                  builder: (_) => ExerciseScreen(
+                    name: exercises[index],
+                    remainingExercises: exercises.skip(index + 1).toList(),
+                  ),
                 ),
               ),
               contentPadding: const EdgeInsets.all(16),

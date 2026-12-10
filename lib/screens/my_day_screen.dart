@@ -1,11 +1,11 @@
+import '../widgets/day_timeline.dart';
+
 import 'dart:async';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../utils/day_countdown.dart';
-import '../widgets/gym_countdown_card.dart';
-import '../widgets/daily_activity_card.dart';
 
 class MyDayScreen extends StatefulWidget {
   const MyDayScreen({super.key});
@@ -128,27 +128,8 @@ class _MyDayScreenState extends State<MyDayScreen> {
                   ),
                   const Divider(),
                   const SizedBox(height: 12),
-                  GymCountdownCard(now: _now),
-                  const SizedBox(height: 16),
 
-                  // Coding: 7 PM to 8 PM.
-                  DailyActivityCard(
-                    name: 'Coding',
-                    icon: Icons.code,
-                    startHour: 19,
-                    endHour: 20,
-                    now: _now,
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Time for God: 8 PM to 9 PM.
-                  DailyActivityCard(
-                    name: 'Time for God',
-                    icon: Icons.menu_book_outlined,
-                    startHour: 20,
-                    endHour: 21,
-                    now: _now,
-                  ),
+                  DayTimeline(now: _now),
                 ],
               ),
             ),

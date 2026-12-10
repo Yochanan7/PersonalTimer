@@ -1,3 +1,5 @@
+import 'duration_pill.dart';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
@@ -69,8 +71,8 @@ class DailyActivityCard extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: ongoing ? const Color(0xFFF0F8F2) : Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: ongoing ? green : const Color(0xFFDADADA)),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: ongoing ? green : const Color(0xFFE5E5E5)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -93,12 +95,19 @@ class DailyActivityCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      name,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
+                    Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          name,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        DurationPill(minutes: (endHour - startHour) * 60),
+                      ],
                     ),
                     Text(
                       finished
@@ -114,20 +123,22 @@ class DailyActivityCard extends StatelessWidget {
                 const Text('Ongoing', style: TextStyle(color: green)),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           Text(
             ongoing
                 ? 'SESSION ENDS IN'
                 : finished
                 ? 'NEXT SESSION IN'
-                : '${name.toUpperCase()} STARTS IN',
+                : 'STARTS IN',
             style: const TextStyle(color: Colors.grey, fontSize: 12),
           ),
           const SizedBox(height: 10),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              formatDuration(remaining),
+              ongoing
+                  ? formatDuration(remaining)
+                  : formatDuration(remaining).substring(0, 7),
               style: TextStyle(
                 fontSize: 32,
                 fontWeight: FontWeight.bold,
@@ -135,6 +146,14 @@ class DailyActivityCard extends StatelessWidget {
               ),
             ),
           ),
+          if (finished) ...[
+            const SizedBox(height: 8),
+            const Text(
+              "Today's scheduled session ended",
+              style: TextStyle(color: Colors.grey, fontSize: 12),
+            ),
+          ],
+
           // Show progress only during the activity.
           if (ongoing) ...[
             const SizedBox(height: 16),
@@ -148,7 +167,19 @@ class DailyActivityCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            Text('${(progress * 100).toStringAsFixed(1)}% complete'),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '${now.difference(start).inMinutes} min elapsed',
+                  style: const TextStyle(color: Colors.grey, fontSize: 12),
+                ),
+                Text(
+                  '${(progress * 100).toStringAsFixed(1)}% complete',
+                  style: const TextStyle(color: green, fontSize: 12),
+                ),
+              ],
+            ),
           ],
         ],
       ),

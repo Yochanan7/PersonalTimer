@@ -7,7 +7,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 
 class ExerciseScreen extends StatefulWidget {
-  const ExerciseScreen({required this.name, super.key});
+  const ExerciseScreen({
+    required this.name,
+    this.remainingExercises = const [],
+    super.key,
+  });
+
+  final List<String> remainingExercises;
 
   final String name;
 
@@ -22,6 +28,19 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
   final weights = List.generate(3, (_) => TextEditingController());
 
   final reps = List.generate(3, (_) => TextEditingController());
+
+  final pageController = PageController();
+  int currentPage = 0;
+
+  void goToPage(int page) {
+    if (!mounted || !pageController.hasClients) return;
+
+    pageController.animateToPage(
+      page,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+    );
+  }
 
   int completed = 0;
   bool saving = false;
@@ -108,6 +127,7 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
     restEndsAt = DateTime.now().add(Duration(seconds: restDuration));
 
     setState(() => restSeconds = restDuration);
+    goToPage(completed * 2 - 1);
 
     restTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
@@ -133,6 +153,20 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
       restSeconds = 0;
       restEndsAt = null;
     });
+    if (completed == 3) {
+      if (widget.remainingExercises.isNotEmpty) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => ExerciseScreen(
+              name: widget.remainingExercises.first,
+              remainingExercises: widget.remainingExercises.skip(1).toList(),
+            ),
+          ),
+        );
+      }
+    } else {
+      goToPage(completed * 2);
+    }
   }
 
   // Validate inputs before completing a set.
@@ -175,12 +209,17 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
       completed++;
       saving = false;
     });
-    if (completed < 3) startRest();
+    if (completed < 3 || widget.remainingExercises.isNotEmpty) {
+      startRest();
+    } else {
+      goToPage(5);
+    }
   }
 
   // Release controllers when leaving the screen.
   @override
   void dispose() {
+    pageController.dispose();
     restTimer?.cancel();
     for (final controller in [...weights, ...reps]) {
       controller.dispose();
@@ -188,176 +227,286 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
     super.dispose();
   }
 
+  // Display previous workout in a separate dialog.
+  void showHistory() {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Previous workout'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (loadingHistory)
+                const Text('Loading...')
+              else if (historyError)
+                const Text('Unable to load history')
+              else if (previousSets.isEmpty)
+                const Text('No previous workout yet')
+              else ...[
+                Text(previousSets.first['date'].toString().split('T').first),
+                for (final record in previousSets)
+                  ListTile(
+                    title: Text("Set ${record['set']}"),
+                    subtitle: Text(
+                      "${record['weight']} kg - ${record['reps']} reps",
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // One compact set page.
+  Widget setPage(int index) {
+    final ready = index == completed && restSeconds == 0 && !saving;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text('CURRENT SET'),
+        const SizedBox(height: 12),
+        Text(
+          '${index + 1} / 3',
+          style: const TextStyle(fontSize: 48, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: weights[index],
+                enabled: index >= completed && !saving,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Weight (kg)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TextField(
+                controller: reps[index],
+                enabled: index >= completed && !saving,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Reps',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: green),
+            onPressed: ready ? () => completeSet(index) : null,
+            child: Text(
+              index < completed
+                  ? 'Completed'
+                  : saving
+                  ? 'Saving...'
+                  : 'Complete set',
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Rest page between sets.
+  Widget restPage(int afterSet) {
+    final active = completed == afterSet && restSeconds > 0;
+
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0F8F2),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.timer_outlined, color: green, size: 32),
+          const SizedBox(height: 12),
+          const Text('REST TIME'),
+          Text(
+            active
+                ? '${restSeconds ~/ 60}:'
+                      '${(restSeconds % 60).toString().padLeft(2, '0')}'
+                : completed >= afterSet
+                ? 'Done'
+                : 'Upcoming',
+            style: const TextStyle(
+              fontSize: 42,
+              fontWeight: FontWeight.bold,
+              color: green,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            afterSet == 3
+                ? 'Next: ${widget.remainingExercises.first}'
+                : 'Next: Set ${afterSet + 1}',
+          ),
+          const SizedBox(height: 16),
+          if (active)
+            LinearProgressIndicator(
+              value: restSeconds / restDuration,
+              color: green,
+            ),
+          TextButton(
+            onPressed: active ? skipRest : null,
+            child: const Text('Skip rest'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(title: Text(widget.name), backgroundColor: Colors.white),
-      body: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF4F4F4),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('PREVIOUS WORKOUT'),
-                const SizedBox(height: 12),
-                if (loadingHistory)
-                  const Text('Loading history...')
-                else if (historyError)
-                  const Text('Unable to load history')
-                else if (previousSets.isEmpty)
-                  const Text('No previous workout yet')
-                else ...[
-                  Text(previousSets.first['date'].toString().split('T').first),
-                  const SizedBox(height: 12),
-                  for (final record in previousSets)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text("Set ${record['set']}"),
-                          Text("${record['weight']} kg"),
-                          Text("${record['reps']} reps"),
-                        ],
-                      ),
-                    ),
-                ],
-              ],
-            ),
+      appBar: AppBar(
+        title: Text(widget.name),
+        backgroundColor: Colors.white,
+        actions: [
+          IconButton(
+            tooltip: 'Previous workout',
+            onPressed: showHistory,
+            icon: const Icon(Icons.history),
           ),
-          const SizedBox(height: 24),
-          const Text('TODAY\'S WORKOUT', style: TextStyle(color: Colors.grey)),
-          const SizedBox(height: 20),
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Rest duration'),
-              DropdownButton<int>(
-                value: restDuration,
-                items: [60, 90, 120, 180].map((seconds) {
-                  return DropdownMenuItem<int>(
-                    value: seconds,
-                    child: Text('$seconds seconds'),
-                  );
-                }).toList(),
-                onChanged: restSeconds > 0
-                    ? null
-                    : (value) {
-                        if (value != null) {
-                          setState(() => restDuration = value);
-                        }
-                      },
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // Generate three editable sets.
-          for (int i = 0; i < 3; i++) ...[
-            Row(
-              children: [
-                Text('Set ${i + 1}'),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: weights[i],
-                    enabled: i >= completed && !saving,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'kg',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: reps[i],
-                    enabled: i >= completed && !saving,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Reps',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-                Checkbox(
-                  activeColor: green,
-                  value: i < completed,
-                  onChanged: i == completed && restSeconds == 0 && !saving
-                      ? (_) => completeSet(i)
-                      : null,
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-          ],
-
-          if (restSeconds > 0) ...[
-            Container(
+        ],
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Padding(
               padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF0F8F2),
-                borderRadius: BorderRadius.circular(16),
-              ),
               child: Column(
                 children: [
-                  const Text('REST TIME'),
-                  Text(
-                    '${restSeconds ~/ 60}:'
-                    '${(restSeconds % 60).toString().padLeft(2, '0')}',
-                    style: const TextStyle(
-                      fontSize: 48,
-                      fontWeight: FontWeight.bold,
-                      color: green,
+                  LinearProgressIndicator(value: completed / 3, color: green),
+                  const SizedBox(height: 8),
+                  Text('$completed / 3 sets completed'),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Rest duration'),
+                      DropdownButton<int>(
+                        value: restDuration,
+                        items: [60, 90, 120, 180].map((n) {
+                          return DropdownMenuItem<int>(
+                            value: n,
+                            child: Text('$n seconds'),
+                          );
+                        }).toList(),
+                        onChanged: restSeconds > 0 || saving
+                            ? null
+                            : (value) {
+                                if (value != null) {
+                                  setState(() => restDuration = value);
+                                }
+                              },
+                      ),
+                    ],
+                  ),
+                  Expanded(
+                    child: PageView(
+                      controller: pageController,
+                      onPageChanged: (page) {
+                        setState(() => currentPage = page);
+                      },
+                      children: [
+                        for (final page in [
+                          setPage(0),
+                          restPage(1),
+                          setPage(1),
+                          restPage(2),
+                          setPage(2),
+                          if (widget.remainingExercises.isNotEmpty)
+                            restPage(3)
+                          else
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  completed == 3
+                                      ? Icons.check_circle
+                                      : Icons.lock_outline,
+                                  size: 48,
+                                  color: green,
+                                ),
+                                Text(
+                                  completed == 3
+                                      ? 'Exercise completed!'
+                                      : 'Complete all three sets',
+                                ),
+                              ],
+                            ),
+                        ])
+                          Center(child: SingleChildScrollView(child: page)),
+                      ],
                     ),
                   ),
-                  LinearProgressIndicator(
-                    value: restSeconds / restDuration,
-                    color: green,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (int i = 0; i < 6; i++)
+                        Container(
+                          margin: const EdgeInsets.all(4),
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: currentPage == i
+                                ? green
+                                : Colors.grey.shade300,
+                          ),
+                        ),
+                    ],
                   ),
-                  TextButton(
-                    onPressed: skipRest,
-                    child: const Text('Skip rest'),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      TextButton(
+                        onPressed: currentPage > 0
+                            ? () => goToPage(currentPage - 1)
+                            : null,
+                        child: const Text('Previous'),
+                      ),
+                      TextButton(
+                        onPressed: currentPage < 5
+                            ? () => goToPage(currentPage + 1)
+                            : null,
+                        child: const Text('Next'),
+                      ),
+                    ],
+                  ),
+                  const Text(
+                    'Swipe left or right',
+                    style: TextStyle(color: Colors.grey),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 24),
-          ],
-
-          // Display workout progress.
-          LinearProgressIndicator(
-            value: completed / 3,
-            color: green,
-            backgroundColor: const Color(0xFFE5E5E5),
           ),
-          const SizedBox(height: 12),
-          Text('$completed of 3 sets completed'),
-
-          if (completed == 3)
-            const Padding(
-              padding: EdgeInsets.only(top: 24),
-              child: Text(
-                'Exercise completed!',
-                style: TextStyle(
-                  color: green,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }
