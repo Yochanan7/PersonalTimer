@@ -1,7 +1,8 @@
+import 'dart:math' as math;
+
 import '../widgets/gym_countdown_card.dart';
 import '../models/nepal_time.dart';
 
-import 'dart:math' as math;
 import 'dart:async';
 
 // ignore: deprecated_member_use
@@ -26,7 +27,8 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
 
   int restDuration = 90;
   int restSeconds = 90;
-  int completed = 0;
+  bool paused = false;
+  bool focusMode = false;
 
   Timer? gymTimer;
 
@@ -50,10 +52,9 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
   DateTime? restEndsAt;
 
   bool get running => restEndsAt != null;
-  bool get finished => completed == 3;
 
   String get formattedTime {
-    final displaySeconds = running ? restSeconds : restDuration;
+    final displaySeconds = restSeconds;
     final minutes = (displaySeconds ~/ 60).toString().padLeft(2, '0');
 
     final seconds = (displaySeconds % 60).toString().padLeft(2, '0');
@@ -62,14 +63,20 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
   }
 
   void startRest() {
-    if (running || finished) return;
+    if (running) return;
+
+    restTimer?.cancel();
 
     setState(() {
-      restSeconds = restDuration;
-      restEndsAt = DateTime.now().add(Duration(seconds: restDuration));
+      paused = false;
+      focusMode = true;
+      if (restSeconds <= 0) {
+        restSeconds = restDuration;
+      }
+      restEndsAt = DateTime.now().add(Duration(seconds: restSeconds));
     });
 
-    restTimer = Timer.periodic(const Duration(milliseconds: 16), (_) {
+    restTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (!mounted || restEndsAt == null) return;
 
       final remaining = restEndsAt!.difference(DateTime.now()).inMilliseconds;
@@ -78,7 +85,6 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
         finishRest();
       } else {
         final seconds = (remaining / 1000).ceil();
-
         if (seconds != restSeconds) {
           setState(() => restSeconds = seconds);
         }
@@ -86,27 +92,49 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
     });
   }
 
-  void finishRest() {
+  void pauseRest() {
     if (!running) return;
+
+    final remaining = restEndsAt!.difference(DateTime.now()).inMilliseconds;
+
+    if (remaining <= 0) {
+      finishRest();
+      return;
+    }
 
     restTimer?.cancel();
 
     setState(() {
-      completed++;
+      restSeconds = (remaining / 1000).ceil();
       restEndsAt = null;
-      restSeconds = finished ? 0 : restDuration;
+      paused = true;
     });
+  }
 
-    if (finished && widget.remainingExercises.isNotEmpty) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => ExerciseScreen(
-            name: widget.remainingExercises.first,
-            remainingExercises: widget.remainingExercises.skip(1).toList(),
-          ),
-        ),
-      );
+  void finishRest() {
+    restTimer?.cancel();
+
+    setState(() {
+      restEndsAt = null;
+      restSeconds = 0;
+      paused = false;
+    });
+  }
+
+  void nextExercise() {
+    if (widget.remainingExercises.isEmpty) {
+      Navigator.of(context).pop();
+      return;
     }
+
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => ExerciseScreen(
+          name: widget.remainingExercises.first,
+          remainingExercises: widget.remainingExercises.skip(1).toList(),
+        ),
+      ),
+    );
   }
 
   @override
@@ -116,24 +144,59 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
     super.dispose();
   }
 
+  Widget minimalistTimer() {
+    final remaining = restSeconds.clamp(0, restDuration).toDouble();
+
+    final progress = restDuration > 0
+        ? (1.0 - remaining / restDuration).clamp(0.0, 1.0).toDouble()
+        : 0.0;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: running ? pauseRest : startRest,
+      onLongPress: finishRest,
+      onDoubleTap: running || paused ? null : nextExercise,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 240,
+            height: 240,
+            child: CustomPaint(painter: RestClockPainter(progress)),
+          ),
+          const SizedBox(height: 32),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              formattedTime,
+              style: const TextStyle(
+                fontSize: 76,
+                fontWeight: FontWeight.bold,
+                color: green,
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          ExerciseReadinessBar(progress: progress, remainingSeconds: remaining),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (running) {
-      final progress =
-          (restEndsAt!.difference(DateTime.now()).inMilliseconds /
-                  (restDuration * 1000))
-              .clamp(0.0, 1.0)
-              .toDouble();
-
+    if (focusMode) {
       return PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, result) {
-          if (didPop) return;
-          restTimer?.cancel();
-          setState(() {
-            restEndsAt = null;
-            restSeconds = restDuration;
-          });
+          if (!didPop) {
+            if (running) pauseRest();
+            setState(() {
+              focusMode = false;
+              paused = false;
+              restSeconds = restDuration;
+            });
+          }
         },
         child: Scaffold(
           backgroundColor: Colors.white,
@@ -141,38 +204,12 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 360),
-                child: Padding(
+                child: SingleChildScrollView(
                   padding: const EdgeInsets.all(24),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: 240,
-                          height: 240,
-                          child: CustomPaint(
-                            painter: RestClockPainter(progress),
-                          ),
-                        ),
-                        const SizedBox(height: 32),
-                        Text(
-                          formattedTime,
-                          style: const TextStyle(
-                            fontSize: 76,
-                            fontWeight: FontWeight.bold,
-                            color: green,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        LinearProgressIndicator(
-                          value: progress,
-                          minHeight: 8,
-                          color: green,
-                          backgroundColor: const Color(0xFFE8E8E8),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ],
-                    ),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: running ? null : startRest,
+                    child: minimalistTimer(),
                   ),
                 ),
               ),
@@ -197,9 +234,8 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
                   gymSessionCard(),
                   const SizedBox(height: 24),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Text('Rest duration'),
                       DropdownButton<int>(
                         value: restDuration,
                         items: [5, 30, 45, 60, 90, 120, 150, 180]
@@ -210,11 +246,10 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
                               ),
                             )
                             .toList(),
-                        onChanged: running || finished
+                        onChanged: paused
                             ? null
                             : (value) {
                                 if (value == null) return;
-
                                 setState(() {
                                   restDuration = value;
                                   restSeconds = value;
@@ -223,98 +258,8 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
                       ),
                     ],
                   ),
-                  const Text(
-                    'Applies to all three rests',
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                  const SizedBox(height: 24),
-                  for (int i = 0; i < 3; i++)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(
-                        i < completed
-                            ? Icons.check_circle
-                            : i == completed
-                            ? Icons.radio_button_checked
-                            : Icons.radio_button_unchecked,
-                        color: i <= completed ? green : Colors.grey,
-                      ),
-                      title: Text('Rest ${i + 1}'),
-                      trailing: Text(
-                        i < completed
-                            ? 'Done'
-                            : i == completed
-                            ? running
-                                  ? 'Running'
-                                  : 'Ready'
-                            : 'Waiting',
-                      ),
-                    ),
-                  const Divider(),
-                  const SizedBox(height: 48),
-                  Text(
-                    finished
-                        ? 'EXERCISE COMPLETE'
-                        : 'REST ${completed + 1} OF 3',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      letterSpacing: 2,
-                      color: Colors.grey,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    finished ? 'DONE' : formattedTime,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 72,
-                      fontWeight: FontWeight.bold,
-                      color: green,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  LinearProgressIndicator(
-                    value: finished ? 0.0 : 1.0,
-                    minHeight: 10,
-                    color: green,
-                    backgroundColor: const Color(0xFFE8E8E8),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
                   const SizedBox(height: 40),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: green,
-                      minimumSize: const Size.fromHeight(64),
-                    ),
-                    onPressed: finished
-                        ? () => Navigator.of(context).pop()
-                        : running
-                        ? null
-                        : startRest,
-                    child: Text(
-                      finished
-                          ? 'FINISH EXERCISE'
-                          : running
-                          ? 'RESTING...'
-                          : 'RUN REST ${completed + 1}',
-                      style: const TextStyle(fontSize: 18),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (running)
-                    TextButton(
-                      onPressed: finishRest,
-                      child: const Text('Skip rest'),
-                    ),
-                  Text(
-                    finished
-                        ? 'All three rests completed'
-                        : running
-                        ? 'Recover before your next set'
-                        : 'Finish your set, then press Run Rest',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.grey),
-                  ),
+                  minimalistTimer(),
                 ],
               ),
             ),
@@ -336,35 +281,36 @@ class RestClockPainter extends CustomPainter {
     final center = size.center(Offset.zero);
     final radius = size.shortestSide / 2 - 8;
 
-    final track = Paint()
-      ..color = const Color(0xFFE8E8E8)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 5;
-
-    canvas.drawCircle(center, radius, track);
-
-    final arc = Paint()
-      ..color = green
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 5
-      ..strokeCap = StrokeCap.round;
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = const Color(0xFFE8E8E8)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5,
+    );
 
     canvas.drawArc(
       Rect.fromCircle(center: center, radius: radius),
       -math.pi / 2,
       2 * math.pi * progress,
       false,
-      arc,
+      Paint()
+        ..color = green
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5
+        ..strokeCap = StrokeCap.round,
     );
 
     for (int i = 0; i < 60; i++) {
       final angle = i * math.pi / 30 - math.pi / 2;
       final outer = radius - 12;
       final inner = outer - (i % 5 == 0 ? 12 : 5);
+      final direction = Offset(math.cos(angle), math.sin(angle));
 
       canvas.drawLine(
-        center + Offset(math.cos(angle), math.sin(angle)) * inner,
-        center + Offset(math.cos(angle), math.sin(angle)) * outer,
+        center + direction * inner,
+        center + direction * outer,
         Paint()
           ..color = i % 5 == 0 ? green : Colors.black12
           ..strokeWidth = i % 5 == 0 ? 2 : 1,
@@ -388,5 +334,66 @@ class RestClockPainter extends CustomPainter {
   @override
   bool shouldRepaint(RestClockPainter oldDelegate) {
     return oldDelegate.progress != progress;
+  }
+}
+
+class ExerciseReadinessBar extends StatelessWidget {
+  const ExerciseReadinessBar({
+    super.key,
+    required this.progress,
+    required this.remainingSeconds,
+  });
+
+  final double progress;
+  final double remainingSeconds;
+
+  @override
+  Widget build(BuildContext context) {
+    const green = Color(0xFF30674F);
+
+    final color = remainingSeconds <= 0
+        ? green
+        : remainingSeconds <= 5
+        ? const Color(0xFFDC2626)
+        : remainingSeconds <= 15
+        ? const Color(0xFFD97706)
+        : green;
+
+    return SizedBox(
+      height: 34,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: List.generate(32, (index) {
+          final height = 8.0 + math.pow(index / 31, 3).toDouble() * 26;
+
+          final fill = (progress * 32 - index).clamp(0.0, 1.0).toDouble();
+
+          return Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(right: index == 31 ? 0 : 2),
+              child: Container(
+                height: height,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: fill,
+                    heightFactor: 1,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 100),
+                      color: color,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }),
+      ),
+    );
   }
 }

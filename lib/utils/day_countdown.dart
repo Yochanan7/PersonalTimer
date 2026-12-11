@@ -1,5 +1,11 @@
 class DayCountdown {
-  DayCountdown(this.now);
+  DayCountdown(this.now, {this.startMinutes = 300, this.endMinutes = 1260})
+    : assert(startMinutes >= 0),
+      assert(endMinutes < 1440),
+      assert(endMinutes > startMinutes);
+
+  final int startMinutes;
+  final int endMinutes;
 
   final DateTime now;
 
@@ -7,9 +13,17 @@ class DayCountdown {
     return DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 45));
   }
 
-  DateTime get start => DateTime.utc(now.year, now.month, now.day, 5);
+  DateTime get start => DateTime.utc(
+    now.year,
+    now.month,
+    now.day,
+  ).add(Duration(minutes: startMinutes));
 
-  DateTime get end => DateTime.utc(now.year, now.month, now.day, 21);
+  DateTime get end => DateTime.utc(
+    now.year,
+    now.month,
+    now.day,
+  ).add(Duration(minutes: endMinutes));
 
   bool get sleeping => now.isBefore(start) || !now.isBefore(end);
 
@@ -21,7 +35,7 @@ class DayCountdown {
 
   double get progress =>
       (now.difference(start).inMilliseconds /
-              const Duration(hours: 16).inMilliseconds)
+              end.difference(start).inMilliseconds)
           .clamp(0.0, 1.0)
           .toDouble();
 

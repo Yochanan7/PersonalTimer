@@ -4,7 +4,8 @@ import '../screens/gym_screen.dart';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../utils/gym_schedule.dart';
 
 import 'gym_settings_dialog.dart';
 
@@ -32,6 +33,7 @@ class _GymCountdownCardState extends State<GymCountdownCard> {
   int durationMinutes = 90;
   String? sessionDate;
   bool saving = false;
+  Map<String, (int, int)> futurePlans = {};
 
   String get today => '${now.year}-${now.month}-${now.day}';
 
@@ -42,30 +44,24 @@ class _GymCountdownCardState extends State<GymCountdownCard> {
   }
 
   Future<void> loadSchedule() async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString('gym_session');
+    final current = await GymSchedule.load(now);
+    final plans = <String, (int, int)>{};
 
-    if (!mounted || saved == null) return;
-
-    final parts = saved.split('|');
-    if (parts.length != 3 || parts[0] != today) return;
-
-    final start = int.tryParse(parts[1]);
-    final duration = int.tryParse(parts[2]);
-
-    if (start == null ||
-        duration == null ||
-        start < 300 ||
-        duration < 30 ||
-        duration > 180 ||
-        start + duration > 1260) {
-      return;
+    for (int i = 1; i < 4; i++) {
+      final date = now.add(Duration(days: i));
+      final plan = await GymSchedule.load(date);
+      if (plan != null) {
+        plans[GymSchedule.dateKey(date)] = plan;
+      }
     }
 
+    if (!mounted) return;
+
     setState(() {
-      sessionDate = parts[0];
-      startMinutes = start;
-      durationMinutes = duration;
+      sessionDate = today;
+      startMinutes = current?.$1 ?? 900;
+      durationMinutes = current?.$2 ?? 90;
+      futurePlans = plans;
     });
   }
 
@@ -80,44 +76,32 @@ class _GymCountdownCardState extends State<GymCountdownCard> {
   }
 
   Future<void> editSchedule() async {
-    final date = today;
-
-    final result = await showDialog<(int, int)>(
-      context: context,
-      builder: (_) => GymSettingsDialog(
-        startMinutes: sessionDate == today ? startMinutes : 900,
-        durationMinutes: sessionDate == today ? durationMinutes : 90,
-      ),
-    );
-
-    if (result == null || !mounted || date != today) return;
-
+    if (saving) return;
     setState(() => saving = true);
 
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final saved = await prefs.setString(
-        'gym_session',
-        '$date|${result.$1}|${result.$2}',
+      final result = await showDialog<bool>(
+        context: context,
+        builder: (_) => GymSettingsDialog(
+          now: now,
+          startMinutes: startMinutes,
+          durationMinutes: durationMinutes,
+        ),
       );
 
-      if (!saved) throw StateError('Save failed');
-
-      if (!mounted) return;
-
-      setState(() {
-        sessionDate = date;
-        startMinutes = result.$1;
-        durationMinutes = result.$2;
-      });
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not save gym timing.')),
-        );
+      if (result == true && mounted) {
+        await loadSchedule();
       }
     } finally {
       if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant GymCountdownCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (GymSchedule.dateKey(oldWidget.now) != today) {
+      loadSchedule();
     }
   }
 
@@ -152,9 +136,20 @@ class _GymCountdownCardState extends State<GymCountdownCard> {
 
     final finished = !now.isBefore(end);
 
-    final nextStart = finished
-        ? DateTime.utc(now.year, now.month, now.day + 1, 15)
-        : start;
+    DateTime? futureStart;
+    int? futureDuration;
+
+    for (int i = 1; i < 4; i++) {
+      final date = DateTime.utc(now.year, now.month, now.day + i);
+      final plan = futurePlans[GymSchedule.dateKey(date)];
+      if (plan != null) {
+        futureStart = date.add(Duration(minutes: plan.$1));
+        futureDuration = plan.$2;
+        break;
+      }
+    }
+
+    final nextStart = finished ? (futureStart ?? now) : start;
 
     final remaining = ongoing ? end.difference(now) : nextStart.difference(now);
 
@@ -233,12 +228,19 @@ class _GymCountdownCardState extends State<GymCountdownCard> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          DurationPill(minutes: effectiveDuration),
+                          DurationPill(
+                            minutes: finished
+                                ? (futureDuration ?? effectiveDuration)
+                                : effectiveDuration,
+                          ),
                         ],
                       ),
                       Text(
                         finished
-                            ? 'Tomorrow, 03:00 PM'
+                            ? (futureStart == null
+                                  ? 'No upcoming session'
+                                  : '${futureStart.day}/${futureStart.month}, '
+                                        '${formatTime(futureStart.hour * 60 + futureStart.minute)}')
                             : '${formatTime(effectiveStart)} - '
                                   '${formatTime(effectiveStart + effectiveDuration)}',
                         style: const TextStyle(
@@ -287,7 +289,9 @@ class _GymCountdownCardState extends State<GymCountdownCard> {
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                formatDuration(remaining),
+                finished && futureStart == null
+                    ? 'Not scheduled'
+                    : formatDuration(remaining),
                 style: TextStyle(
                   fontSize: 40,
                   fontWeight: FontWeight.bold,

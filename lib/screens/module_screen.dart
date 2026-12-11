@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../models/assessment.dart';
 import '../models/assessment_countdown.dart';
 import '../widgets/assessment_card.dart';
+import '../widgets/weekly_contents.dart';
 
 class ModuleScreen extends StatefulWidget {
   const ModuleScreen({
@@ -87,6 +88,13 @@ class _ModuleScreenState extends State<ModuleScreen> {
                 const SizedBox(height: 8),
                 Text('${module.code} · ${module.credits} credits'),
                 Text('Level 5 · ${module.term}'),
+                const SizedBox(height: 20),
+                WeeklyContents(
+                  moduleCode: module.code,
+                  totalWeeks: module.term == 'Full year' ? 29 : 14,
+                ),
+                const SizedBox(height: 12),
+
                 const SizedBox(height: 12),
                 Text(
                   '$upcoming upcoming assessment${upcoming == 1 ? '' : 's'}',

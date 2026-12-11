@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "660202302844",
+    "project_id": "personaltimer-527c3",
+    "storage_bucket": "personaltimer-527c3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:660202302844:android:8ae9114248e18a53b688f9",
+        "android_client_info": {
+          "package_name": "com.yochanan7.personaltimer"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "660202302844-4fsn7o7mjqu4naiddl9jqm78ieg38rb7.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAR8TgDAnuwfcHiz9FkKZnAscxqzYJTnoU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "660202302844-4fsn7o7mjqu4naiddl9jqm78ieg38rb7.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

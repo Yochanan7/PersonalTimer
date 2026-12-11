@@ -8,7 +8,7 @@ import 'package:personal_timer/main.dart';
 import 'package:personal_timer/screens/church_screen.dart';
 import 'package:personal_timer/screens/college_screen.dart';
 import 'package:personal_timer/screens/module_screen.dart';
-import 'package:personal_timer/screens/sports_screen.dart';
+import 'package:personal_timer/screens/gym_screen.dart';
 import 'package:personal_timer/widgets/category_card.dart';
 import 'package:personal_timer/widgets/class_countdown_card.dart';
 
@@ -29,7 +29,7 @@ void main() {
 
       expect(cards, findsNWidgets(3));
 
-      final labels = ['College', 'Sports', 'Church'];
+      final labels = ['College', 'Gym', 'Church'];
       final first = tester.getRect(cards.first);
       var previousBottom = first.bottom;
 
@@ -61,7 +61,14 @@ void main() {
 
         await tester.pumpWidget(const PersonalTimerApp());
 
-        await tester.tap(find.widgetWithText(OutlinedButton, 'College'));
+        final collegeButton = find.widgetWithText(OutlinedButton, 'College');
+
+        await tester.ensureVisible(collegeButton);
+        await tester.pumpAndSettle();
+
+        expect(collegeButton.hitTestable(), findsOneWidget);
+
+        await tester.tap(collegeButton);
 
         await tester.pumpAndSettle();
 
@@ -100,7 +107,7 @@ void main() {
 
   for (final (label, page) in [
     ('College', CollegeScreen),
-    ('Sports', SportsScreen),
+    ('Gym', GymScreen),
     ('Church', ChurchScreen),
   ]) {
     testWidgets('$label opens and returns to the home screen', (tester) async {
@@ -118,8 +125,8 @@ void main() {
 
       expect(find.widgetWithText(AppBar, label), findsOneWidget);
 
-      if (page == SportsScreen) {
-        expect(tester.widget<Scaffold>(find.byType(Scaffold)).body, isNull);
+      if (page == GymScreen) {
+        expect(find.byType(Scaffold), findsOneWidget);
       }
 
       await tester.tap(find.byType(BackButton));
@@ -136,7 +143,14 @@ void main() {
     ) async {
       await tester.pumpWidget(const PersonalTimerApp());
 
-      await tester.tap(find.widgetWithText(OutlinedButton, 'College'));
+      final collegeButton = find.widgetWithText(OutlinedButton, 'College');
+
+      await tester.ensureVisible(collegeButton);
+      await tester.pumpAndSettle();
+
+      expect(collegeButton.hitTestable(), findsOneWidget);
+
+      await tester.tap(collegeButton);
 
       await tester.pumpAndSettle();
 
@@ -177,7 +191,7 @@ void main() {
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 
-      for (final label in ['College', 'Sports', 'Church']) {
+      for (final label in ['College', 'Gym', 'Church']) {
         expect(find.widgetWithText(OutlinedButton, label), findsOneWidget);
       }
     });

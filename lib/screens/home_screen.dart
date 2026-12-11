@@ -1,15 +1,19 @@
 import 'dart:async';
 
+import '../widgets/account_button.dart';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../utils/day_countdown.dart';
+import '../utils/daily_schedule.dart';
+import '../widgets/day_overview_card.dart';
 import '../services/update_service.dart';
 import '../widgets/category_card.dart';
 import 'church_screen.dart';
 import 'college_screen.dart';
 import 'my_day_screen.dart';
-import 'sports_screen.dart';
+import 'gym_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -23,15 +27,41 @@ class _HomeScreenState extends State<HomeScreen> {
 
   late Timer _timer;
   DateTime _now = DayCountdown.nepalNow();
+
+  DailySettings _settings = const DailySettings();
+  bool _loadingSettings = false;
+
+  Future<void> refreshSettings() async {
+    if (_loadingSettings) return;
+    _loadingSettings = true;
+
+    try {
+      final settings = await DailySettings.load(_now);
+
+      if (mounted) {
+        setState(() => _settings = settings);
+      }
+    } catch (_) {
+      // Keep the last valid settings.
+    } finally {
+      _loadingSettings = false;
+    }
+  }
+
   bool _checkingUpdate = false;
   bool _installingUpdate = false;
 
   @override
   void initState() {
     super.initState();
+    refreshSettings();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) {
         setState(() => _now = DayCountdown.nepalNow());
+
+        if (_settings.date != DailySettings.dateKey(_now)) {
+          refreshSettings();
+        }
       }
     });
   }
@@ -96,8 +126,11 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void openPage(Widget page) {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  Future<void> openPage(Widget page) async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => page));
+
+    if (mounted) await refreshSettings();
   }
 
   @override
@@ -139,6 +172,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ],
                         ),
                       ),
+                      const AccountButton(),
                       IconButton(
                         tooltip: 'Check for updates',
                         onPressed: _checkingUpdate || _installingUpdate
@@ -161,89 +195,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                   const SizedBox(height: 28),
-                  Material(
-                    color: const Color(0xFFF0F8F2),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
-                      side: const BorderSide(color: Color(0xFFDCEEE0)),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () => openPage(const MyDayScreen()),
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Row(
-                              children: [
-                                Icon(Icons.wb_sunny_outlined, color: green),
-                                SizedBox(width: 10),
-                                Text(
-                                  'My Day',
-                                  style: TextStyle(
-                                    color: green,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Spacer(),
-                                Icon(Icons.arrow_outward, color: green),
-                              ],
-                            ),
-                            const SizedBox(height: 24),
-                            Text(
-                              day.sleeping
-                                  ? 'NEXT DAY STARTS IN'
-                                  : 'TIME LEFT TODAY',
-                              style: const TextStyle(
-                                color: Colors.grey,
-                                fontSize: 12,
-                                letterSpacing: 1,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                day.formatted,
-                                style: const TextStyle(
-                                  fontSize: 36,
-                                  fontWeight: FontWeight.bold,
-                                  color: green,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: LinearProgressIndicator(
-                                value: day.progress,
-                                minHeight: 8,
-                                color: green,
-                                backgroundColor: const Color(0xFFDCEEE0),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    '${(day.progress * 100).toStringAsFixed(1)}% passed',
-                                  ),
-                                ),
-                                Expanded(
-                                  child: Text(
-                                    '${((1 - day.progress) * 100).toStringAsFixed(1)}% left',
-                                    textAlign: TextAlign.end,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+
+                  DayOverviewCard(
+                    now: _now,
+                    settings: _settings,
+                    onTap: () => openPage(const MyDayScreen()),
                   ),
                   const SizedBox(height: 28),
                   const Text(
@@ -261,8 +217,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 12),
                   CategoryCard(
-                    label: 'Sports',
-                    onPressed: () => openPage(const SportsScreen()),
+                    label: 'Gym',
+                    onPressed: () => openPage(const GymScreen()),
                   ),
                   const SizedBox(height: 12),
                   CategoryCard(

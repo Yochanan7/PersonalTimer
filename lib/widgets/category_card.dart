@@ -9,14 +9,14 @@ class CategoryCard extends StatelessWidget {
 
   IconData get icon => switch (label) {
     'College' => Icons.school_outlined,
-    'Sports' => Icons.emoji_events_outlined,
+    'Gym' => Icons.fitness_center,
     'Church' => Icons.church_outlined,
     _ => Icons.calendar_today_outlined,
   };
 
   String get subtitle => switch (label) {
     'College' => 'Classes and assessments',
-    'Sports' => 'Physical activities',
+    'Gym' => 'Workout and rest timers',
     'Church' => 'Fellowship and ministry',
     _ => '',
   };
